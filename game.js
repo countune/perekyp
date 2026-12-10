@@ -280,9 +280,10 @@ function chatView() {
   if (!current) return '<div class="section-head"><h2>Сообщения</h2></div><div class="threads">' + threads + '</div>';
   const messages = current.messages.map(message => '<div class="message' + (message.mine ? ' mine' : '') +
     '"><small>' + (message.mine ? 'Ты' : esc(current.name)) + '</small><p>' + esc(message.text) + '</p></div>').join('');
-  const offer = current.offer === null ? '' : '<div class="offer-box"><span>Предложение по сделке</span><strong>' + money(current.offer) + '</strong></div>';
+  const offer = current.offer === null ? '' : '<div class="offer-box"><span>' + (current.agreedPrice ? 'Цена согласована' : 'Предложение по сделке') + '</span><strong>' + money(current.offer) + '</strong></div>';
   const actions = current.closed ? '<p class="muted">Переписка завершена.</p>' :
-    '<div class="actions">' + button(current.type === 'seller' ? 'Есть скидка?' : 'Предложить цену объявления', 'discount', current.id) +
+    '<div class="actions">' + (current.agreedPrice ? '' :
+      button(current.type === 'seller' ? 'Есть скидка?' : 'Предложить цену объявления', 'discount', current.id)) +
     button(current.type === 'seller' ? 'Какая комплектация?' : 'Когда заберёшь?', 'details', current.id) +
     (current.offer !== null ? button(current.type === 'seller' ? 'Купить за ' + money(current.offer) : 'Продать за ' + money(current.offer),
       'accept', current.id, { primary: true }) : '') +
@@ -466,18 +467,35 @@ function sellerReply(thread, item, amount, discount, message) {
 function buyerReply(thread, item, amount, discount, message) {
   if (amount !== null || discount) {
     const proposal = amount ?? item.ask;
-    if (proposal <= thread.limit) {
-      thread.offer = proposal;
-      return 'Подходит! Подтверди продажу за ' + money(proposal) + '.';
+    if (thread.agreedPrice) {
+      return 'Мы уже договорились на ' + money(thread.offer) + '. Если всё в силе, подтверди продажу.';
     }
-    thread.offer = Math.min(thread.limit, round((thread.offer + thread.limit) / 2));
-    return 'Мне дороговато. Могу предложить ' + money(thread.offer) + '.';
+    if (proposal <= thread.limit) {
+      thread.offer = Math.max(thread.offer, proposal);
+      thread.agreedPrice = true;
+      return 'Подходит! Подтверди продажу за ' + money(thread.offer) + '.';
+    }
+
+    thread.priceRefusals = (thread.priceRefusals ?? 0) + 1;
+    if (thread.priceRefusals >= 3) {
+      thread.closed = true;
+      thread.offer = null;
+      return 'В мой бюджет не укладывается. Поищу другой вариант.';
+    }
+    if (thread.priceRefusals === 1) {
+      const counter = round(thread.offer + (thread.limit - thread.offer) * .45);
+      thread.offer = Math.min(thread.limit, Math.max(thread.offer, counter));
+    }
+    return 'Дороже не возьму. Моё предложение — ' + money(thread.offer) + '.';
   }
   if (/комплект|состояни|ремонт|работа|дефект|коробк|заряд/iu.test(message)) {
     return 'Понял. Если всё как в объявлении, моё предложение ' + money(thread.offer) + '.';
   }
   if (/когда|встреч|заберёшь/iu.test(message)) return pick(['Могу забрать вечером.', 'Подъеду завтра утром.', 'Свободен сегодня после обеда.']);
-  if (/соглас|продам|договор|подходит/iu.test(message)) return 'Отлично, жду подтверждения продажи.';
+  if (/соглас|продам|договор|подходит/iu.test(message)) {
+    thread.agreedPrice = true;
+    return 'Отлично, жду подтверждения продажи.';
+  }
   return pick(['Я ещё заинтересован.', 'Могу встретиться и забрать.', 'Да, я на связи.']) +
     ' Мой вариант — ' + money(thread.offer) + '. Напиши, если хочешь предложить другую цену.';
 }
