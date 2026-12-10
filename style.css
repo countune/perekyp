@@ -376,3 +376,22 @@ footer button { background: transparent; }
 .notification button { color: white; background: transparent; border: 0; }
 .notification-open { text-align: left; flex: 1; }
 .offer-box { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+
+.rarity-badge {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e8ebf0;
+  color: #233046;
+  font-size: .73rem;
+  font-weight: 750;
+}
+
+.rarity-badge[data-rarity="uncommon"] { background: #dcf6e5; color: #14532d; }
+.rarity-badge[data-rarity="rare"] { background: #dceaff; color: #1e3a8a; }
+.rarity-badge[data-rarity="epic"] { background: #f0e2ff; color: #581c87; }
+.rarity-badge[data-rarity="legendary"] { background: #fff0bb; color: #713f12; }
+.rarity-badge[data-rarity="exotic"] { background: #bff9f3; color: #134e4a; }
+.rarity-badge[data-rarity="secret"] { background: #2b153f; color: #fbcfe8; }

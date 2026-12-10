@@ -248,6 +248,25 @@ window.Market = (() => {
     });
   }
 
+  const rarities = [
+    { id: 'common', label: 'Обычная', weight: 520, multiplier: 1 },
+    { id: 'uncommon', label: 'Необычная', weight: 250, multiplier: 1.06 },
+    { id: 'rare', label: 'Редкая', weight: 140, multiplier: 1.15 },
+    { id: 'epic', label: 'Эпическая', weight: 60, multiplier: 1.3 },
+    { id: 'legendary', label: 'Легендарная', weight: 20, multiplier: 1.5 },
+    { id: 'exotic', label: 'Экзотическая', weight: 8, multiplier: 1.75 },
+    { id: 'secret', label: 'Секретная', weight: 2, multiplier: 2.1 }
+  ];
+  const totalRarityWeight = rarities.reduce((total, rarity) => total + rarity.weight, 0);
+
+  function rollRarity() {
+    let roll = Math.random() * totalRarityWeight;
+    return rarities.find(rarity => {
+      roll -= rarity.weight;
+      return roll < 0;
+    });
+  }
+
   function generate(batch) {
     const sellerPool = [...sellers];
     return groups.map((group, index) => {
@@ -258,7 +277,8 @@ window.Market = (() => {
       const variant = pick(variants);
       const quality = Math.random();
       const condition = quality < .48 ? 0 : quality < .79 ? 1 : 2;
-      const value = round(baseValue * range(.92, 1.12));
+      const rarity = rollRarity();
+      const value = round(baseValue * range(.92, 1.12) * rarity.multiplier);
       const price = round(value * conditionValue[condition] * range(.72, 1.08));
       const floor = Math.min(price - 100, round(price * range(.82, .97)));
       const [seller] = sellerPool.splice(Math.floor(Math.random() * sellerPool.length), 1);
@@ -267,6 +287,7 @@ window.Market = (() => {
         name: model + ' · ' + variant,
         category: group.category,
         icon: group.icon,
+        rarity: rarity.id,
         value,
         condition,
         price,
@@ -277,5 +298,5 @@ window.Market = (() => {
     });
   }
 
-  return { categories: groups.map(group => group.category), generate, diagnose };
+  return { categories: groups.map(group => group.category), generate, diagnose, rarities };
 })();

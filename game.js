@@ -39,6 +39,7 @@ const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', 
 let activeTab = 'desk';
 let search = '';
 let sort = 'new';
+let rarityFilter = '';
 let category = '';
 let activeThread = '';
 let state = normalize(load());
@@ -107,9 +108,15 @@ function photo(item) {
   return 'assets/' + (images[item.category] ?? 'computer') + '.jpg';
 }
 
+function itemRarity(item) {
+  return Market.rarities.find(rarity => rarity.id === item.rarity) ?? Market.rarities[0];
+}
+
 function productPhoto(item) {
+  const rarity = itemRarity(item);
   return '<div class="listing-photo"><img src="' + photo(item) + '" alt="' + esc(item.category) +
-    ' — иллюстрация категории" loading="lazy"><span class="pill">' + esc(item.category) + '</span></div>';
+    ' — иллюстрация категории" loading="lazy"><span class="pill">' + esc(item.category) + '</span>' +
+    '<span class="rarity-badge" data-rarity="' + rarity.id + '">' + rarity.label + '</span></div>';
 }
 
 function navigate(tab) {
@@ -225,7 +232,10 @@ function marketView() {
   const categories = ['', ...Market.categories];
   const options = categories.map(name => '<option value="' + esc(name) + '"' +
     (name === category ? ' selected' : '') + '>' + esc(name || 'Все категории') + '</option>').join('');
+  const rarityOptions = Market.rarities.map(rarity => '<option value="' + rarity.id + '"' +
+    (rarity.id === rarityFilter ? ' selected' : '') + '>' + rarity.label + '</option>').join('');
   const filtered = state.market.filter(item => (!category || item.category === category) &&
+    (!rarityFilter || itemRarity(item).id === rarityFilter) &&
     item.name.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru')));
   if (sort === 'cheap') filtered.sort((a, b) => a.price - b.price);
   if (sort === 'value') filtered.sort((a, b) => a.price / a.value - b.price / b.value);
@@ -239,7 +249,9 @@ function marketView() {
     button('Проверить', 'check', item.id, { disabled: item.checked || state.cash < 400 }) + '</div></div></article>');
   return '<div class="section-head"><div><p class="eyebrow">НАЙДИ СВОЮ СЛЕДУЮЩУЮ СДЕЛКУ</p><h2>Рынок техники</h2></div><span class="pill">' +
     filtered.length + ' объявлений</span></div><form id="search-form" class="market-toolbar"><input name="search" type="search" aria-label="Поиск техники" placeholder="Телефон, ноутбук, приставка…" value="' + esc(search) + '">' +
-    '<button>Найти</button><select id="category" aria-label="Категория техники">' + options + '</select><select id="sort" aria-label="Сортировка">' +
+    '<button>Найти</button><select id="category" aria-label="Категория техники">' + options + '</select>' +
+    '<select id="rarity" aria-label="Редкость"><option value="">Все редкости</option>' + rarityOptions + '</select>' +
+    '<select id="sort" aria-label="Сортировка">' +
     [['new', 'Сначала новые'], ['cheap', 'Сначала дешевле'], ['value', 'По цене к оценке']].map(([value, name]) => '<option value="' + value + '"' + (sort === value ? ' selected' : '') + '>' + name + '</option>').join('') +
     '</select></form><p class="muted">' + trend().title + '. Иллюстрации показывают категорию товара. Детали указаны в описании.</p>' +
     (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">По этому запросу объявлений пока нет. Измени поиск или загрузи ещё.</p>') +
@@ -386,7 +398,7 @@ function buy(thread) {
   if (state.stock.length >= homes[state.home].capacity) return 'На складе нет места. Освободи полку или сними жильё побольше.';
   state.cash -= thread.offer;
   state.stock.push({ id: 'item-' + state.nextItem++, name: item.name, category: item.category,
-    icon: item.icon, value: item.value, condition: item.condition, checked: item.checked, cost: thread.offer + (item.checked ? 400 : 0), ask: null, demand: rand(.94, 1.06) });
+    icon: item.icon, rarity: itemRarity(item).id, value: item.value, condition: item.condition, checked: item.checked, cost: thread.offer + (item.checked ? 400 : 0), ask: null, demand: rand(.94, 1.06) });
   state.market = state.market.filter(entry => entry !== item);
   log('Куплено: ' + item.name + ' за ' + money(thread.offer) + '.');
   closeChats('seller', item.id, 'Договорились, техника у тебя.');
@@ -708,6 +720,7 @@ el('view').addEventListener('submit', event => {
 
 el('view').addEventListener('change', event => {
   if (event.target.id === 'category') category = event.target.value;
+  else if (event.target.id === 'rarity') rarityFilter = event.target.value;
   else if (event.target.id === 'sort') sort = event.target.value;
   else return;
   const id = event.target.id;
@@ -731,6 +744,7 @@ el('restart').addEventListener('click', () => {
   activeThread = '';
   category = '';
   search = '';
+  rarityFilter = '';
   render('Ты снова начинаешь у бабушки.');
 });
 
