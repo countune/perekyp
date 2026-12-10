@@ -3,34 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141e36">
   <title>Перекуп — с нуля до первого капитала</title>
   <link rel="stylesheet" href="style.css">
   <script src="market.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <div class="brand">ПЕРЕ<span>КУП</span></div>
-      <button id="next" class="primary" type="button">Следующий день →</button>
-    </header>
-    <section class="hero">
-      <h1>Перекуп</h1>
-      <p>Начни у бабушки. Найди первую выгодную сделку и накопи свой капитал.</p>
-      <div id="stats" class="stats"></div>
-      <div class="progress-label"><strong>Первый капитал</strong><span id="goal"></span></div>
-      <progress id="progress" max="60000" aria-label="Первый капитал"></progress>
-    </section>
-    <nav class="tabs" aria-label="Разделы игры">
-      <button data-tab="market" aria-pressed="true">Рынок</button>
-      <button data-tab="stock" aria-pressed="false">Склад</button>
-      <button data-tab="chat" aria-pressed="false">Сообщения</button>
-      <button data-tab="home" aria-pressed="false">Жильё</button>
-      <button data-tab="history" aria-pressed="false">Журнал</button>
-    </nav>
-    <p id="notice" class="notice" role="status"></p>
-    <section id="view" aria-label="Игровая площадка"></section>
-    <footer><button id="restart">Новая игра</button> <small id="save-status"></small></footer>
-  </main>
+  <div class="game-shell">
+    <aside class="sidebar">
+      <div class="identity">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1 class="brand">Перекуп<span>.</span></h1>
+          <p>Симулятор перепродажи</p>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Разделы игры">
+        <button type="button" data-tab="desk" aria-pressed="true"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Мой день</span></button>
+        <button type="button" data-tab="market" aria-pressed="false"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Рынок</span></button>
+        <button type="button" data-tab="stock" aria-pressed="false"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Склад</span></button>
+        <button type="button" data-tab="chat" aria-pressed="false"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Сообщения</span></button>
+        <button type="button" data-tab="home" aria-pressed="false"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Жильё</span></button>
+        <button type="button" data-tab="history" aria-pressed="false"><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">Журнал</span></button>
+      </nav>
+      <div class="sidebar-profile">
+        <div class="avatar" aria-hidden="true">Я</div>
+        <div><small>Твоё жильё</small><strong id="sidebar-home">У бабушки</strong></div>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="progress-label">
+          <div class="goal-copy"><strong>Первый капитал</strong><span id="goal"></span></div>
+          <progress id="progress" max="60000" aria-label="Первый капитал"></progress>
+        </div>
+        <button id="next" class="primary" type="button">Следующий день <span aria-hidden="true">→</span></button>
+      </header>
+      <div class="stats" id="stats" aria-label="Сводка"></div>
+      <p id="notice" class="notice" role="status"></p>
+      <section id="view" aria-label="Игровая площадка"></section>
+      <footer><small id="save-status"></small><button id="restart" type="button">Новая игра</button></footer>
+    </main>
+  </div>
 </body>
 </html>

@@ -35,10 +35,12 @@ const format = new Intl.NumberFormat('ru-RU');
 const money = value => format.format(value) + ' ₽';
 const el = id => document.getElementById(id);
 const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-let activeTab = 'market';
+let activeTab = 'desk';
+let search = '';
+let sort = 'new';
 let category = '';
 let activeThread = '';
-let state = load();
+let state = normalize(load());
 
 function fresh() {
   return {
@@ -68,6 +70,108 @@ function load() {
   }
 }
 
+function normalize(saved) {
+  saved.claimed ??= [];
+  saved.purchases ??= saved.stock.length + saved.sales;
+  saved.workDay ??= 0;
+  for (const item of saved.stock) {
+    item.ask = Number.isSafeInteger(item.ask) && item.ask >= 100 ? item.ask : null;
+    if (item.ask !== null && !Number.isFinite(item.nextBuyerAt)) item.nextBuyerAt = Date.now() + 18000;
+    item.listedAt ??= Date.now();
+  }
+  for (const thread of saved.threads) {
+    if (thread.type === 'buyer' && !thread.closed) thread.createdAt ??= Date.now();
+    if (thread.offer !== null && (!Number.isFinite(thread.offer) || thread.offer < 100)) {
+      thread.closed = true;
+      thread.offer = null;
+    }
+  }
+  return saved;
+}
+
+const trends = [
+  { category: 'Смартфоны', title: 'Телефоны снова в спросе', text: 'Покупатели ищут смартфоны. Сегодня их цена выкупа выше на 12%.' },
+  { category: 'Игры', title: 'Вечер для игр', text: 'Консоли и контроллеры разбирают активнее. Цена выкупа выше на 12%.' },
+  { category: 'Аудио', title: 'Город слушает музыку', text: 'Наушники и колонки сегодня оцениваются на 12% дороже.' },
+  { category: 'Компьютеры', title: 'Пора обновить рабочее место', text: 'Компьютерная техника сегодня в спросе. Цена выкупа выше на 12%.' }
+];
+
+function trend() {
+  return trends[(state.day - 1) % trends.length];
+}
+
+function photo(item) {
+  const images = { 'Смартфоны': 'phone', 'Компьютеры': 'computer', 'Аудио': 'audio', 'Игры': 'console',
+    'Консоли': 'console', 'Фото и видео': 'camera', 'Техника для дома': 'home', 'Планшеты и часы': 'tablet', 'Планшеты': 'tablet' };
+  return 'assets/' + (images[item.category] ?? 'computer') + '.jpg';
+}
+
+function productPhoto(item) {
+  return '<div class="listing-photo"><img src="' + photo(item) + '" alt="' + esc(item.category) +
+    ' — иллюстрация категории" loading="lazy"><span class="pill">' + esc(item.category) + '</span></div>';
+}
+
+function navigate(tab) {
+  activeTab = tab;
+  if (tab === 'chat') {
+    notification.hidden = true;
+    const thread = state.threads.find(entry => entry.unread && !entry.closed) ??
+      state.threads.find(entry => entry.id === activeThread) ?? state.threads[0];
+    if (thread) openThread(thread);
+  }
+}
+
+function saleStatus(item) {
+  if (item.ask === null) return 'На складе · нужно выставить на продажу';
+  const replies = state.threads.filter(thread => thread.type === 'buyer' && thread.itemId === item.id && !thread.closed).length;
+  if (replies) return 'Есть предложения: ' + replies + ' · открой сообщения';
+  const seconds = Math.max(0, Math.ceil((item.nextBuyerAt - Date.now()) / 1000));
+  return 'В продаже · следующий просмотр через ' + seconds + ' с';
+}
+
+function tasks() {
+  return [
+    { id: 'first-sale', title: 'Первая сделка', text: 'Продай свой первый товар', done: state.sales >= 1, reward: 500 },
+    { id: 'five-sales', title: 'Дело пошло', text: 'Заверши 5 продаж · ' + Math.min(state.sales, 5) + '/5', done: state.sales >= 5, reward: 1500 },
+    { id: 'moving', title: 'Самостоятельная жизнь', text: 'Сними своё первое жильё', done: state.everRented || state.home !== 'grandma', reward: 1000 }
+  ];
+}
+
+function deskView() {
+  const listed = state.stock.filter(item => item.ask !== null);
+  const waiting = state.stock.filter(item => item.ask === null);
+  const interested = state.threads.filter(thread => thread.type === 'buyer' && !thread.closed);
+  const heroText = waiting.length ? 'У тебя есть техника для продажи. Назначь цену — покупатели начнут заглядывать в объявление.' :
+    listed.length ? 'Твои объявления уже работают. Загляни в переписки или поищи следующую выгодную покупку.' :
+    'Найди недооценённую технику, договорись о цене и дай вещам вторую жизнь. Твоё дело начинается здесь.';
+  const heroAction = waiting.length ? 'Выставить товар →' : listed.length ? 'Мои объявления →' : 'Найти первую покупку →';
+  const top = [...state.market].sort((a, b) => a.price / a.value - b.price / b.value).slice(0, 3);
+  return '<div class="section-head"><div><p class="eyebrow">ТВОЯ МАЛЕНЬКАЯ ИМПЕРИЯ</p><h2>Хороший день для сделки.</h2></div><span class="pill">День ' + state.day + '</span></div>' +
+    '<section class="dashboard-hero"><div class="hero-copy"><span class="eyebrow">' + esc(homes[state.home].name) +
+    '</span><h2>Большое дело.<br>С маленькой полки.</h2><p>' + heroText + '</p><div class="actions">' +
+    button(heroAction, 'navigate', waiting.length || listed.length ? 'stock' : 'market', { primary: true }) + '</div></div>' +
+    '<img src="assets/room.jpg" alt="Уютная комната с диваном и местом для первых покупок"></section>' +
+    '<div class="dashboard-grid"><div class="dashboard-main"><section class="panel"><div class="section-head"><h3>Твоя торговля</h3>' +
+    button('На склад →', 'navigate', 'stock') + '</div><div class="trade-summary"><div><strong>' + listed.length +
+    '</strong><small>в продаже</small></div><div><strong>' + interested.length + '</strong><small>покупателей</small></div><div><strong>' + state.sales +
+    '</strong><small>сделок</small></div></div>' + (waiting.length ? '<div class="tip-card"><strong>Товар ждёт публикации</strong><p>' +
+    esc(waiting[0].name) + '</p>' + button('Назначить цену', 'navigate', 'stock', { primary: true }) + '</div>' : '') +
+    (listed.length ? listed.slice(0, 3).map(item => '<div class="mini-listing"><img src="' + photo(item) + '" alt=""><div><strong>' + esc(item.name) +
+      '</strong><small data-sale-status="' + esc(item.id) + '">' + saleStatus(item) + '</small></div>' +
+      button('Чат', 'item-chat', item.id) + '</div>').join('') : '<p class="muted">Опубликуй объявление на складе. Первый отклик придёт через 15–25 секунд или при смене дня.</p>') +
+    '</section><section class="panel"><div class="section-head"><h3>Присмотрись к этим</h3>' + button('Весь рынок →', 'navigate', 'market') + '</div>' +
+    top.map(item => '<div class="mini-listing"><img src="' + photo(item) + '" alt=""><div><strong>' + esc(item.name) +
+      '</strong><small>' + esc(item.seller) + ' · ' + money(item.price) + '</small></div>' + button('Написать', 'seller', item.id) + '</div>').join('') +
+    '</section></div><aside class="dashboard-side"><section class="daily-event"><p class="eyebrow">НА РЫНКЕ СЕГОДНЯ</p><h3>' +
+    trend().title + '</h3><p>' + trend().text + '</p></section><section class="panel"><h3>Первые шаги</h3><div class="task-list">' +
+    tasks().map(task => '<div class="task-row"><div><strong>' + task.title + '</strong><small>' + task.text + '</small></div>' +
+      button(state.claimed.includes(task.id) ? 'Получено' : '+' + money(task.reward), 'claim', task.id,
+        { disabled: !task.done || state.claimed.includes(task.id), primary: task.done && !state.claimed.includes(task.id) }) + '</div>').join('') +
+    '</div></section><section class="panel"><h3>Подработка</h3><p class="muted">Помоги соседу разобрать старую технику. Один раз в игровой день.</p>' +
+    button(state.workDay === state.day ? 'Сегодня уже помог' : 'Помочь · +1 000 ₽', 'work', '', { disabled: state.workDay === state.day }) +
+    '</section></aside></div>';
+}
+
 function save() {
   let archived = 0;
   state.threads = state.threads.filter(thread => {
@@ -89,7 +193,7 @@ function log(message) {
 }
 
 function valuation(item) {
-  return round(item.value * conditions[item.condition].value * (item.demand ?? 1));
+  return round(item.value * conditions[item.condition].value * (item.demand ?? 1) * (item.category === trend().category ? 1.12 : 1));
 }
 
 function capital() {
@@ -112,7 +216,7 @@ function button(label, action, id = '', options = {}) {
 }
 
 function diagnostics(item) {
-  return '<details class="diagnostics" open><summary>Отчёт диагностики · ' +
+  return '<details class="diagnostics"><summary>Отчёт диагностики · ' +
     esc(conditions[item.condition].label) + '</summary>' + rows(Market.diagnose(item)) + '</details>';
 }
 
@@ -120,18 +224,24 @@ function marketView() {
   const categories = ['', ...Market.categories];
   const options = categories.map(name => '<option value="' + esc(name) + '"' +
     (name === category ? ' selected' : '') + '>' + esc(name || 'Все категории') + '</option>').join('');
-  const cards = state.market.filter(item => !category || item.category === category).map(item =>
-    '<article class="card">' + header(item) + '<p class="muted">' + esc(item.description) + '</p>' +
-    rows([['Продавец', item.seller], ['Цена', money(item.price)], ['Исправная на рынке', money(item.value)],
-      ['Диагностика', item.checked ? 'Проведена' : 'Не проводилась']]) +
-    (item.checked ? diagnostics(item) : '') +
-    '<div class="actions">' + button('Написать', 'seller', item.id, { primary: true }) +
-    button('Проверить · 400 ₽', 'check', item.id, { disabled: item.checked || state.cash < 400 }) + '</div></article>'
-  );
-  return '<div class="section-head"><h2>Рынок</h2><div class="actions"><select id="category" aria-label="Категория техники">' +
-    options + '</select></div></div>' +
-    '<p class="muted">У каждого продавца свои условия. Напиши, чтобы обсудить цену или договориться о покупке.</p>' +
-    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">В этой категории сейчас нет объявлений.</p>') +
+  const filtered = state.market.filter(item => (!category || item.category === category) &&
+    item.name.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru')));
+  if (sort === 'cheap') filtered.sort((a, b) => a.price - b.price);
+  if (sort === 'value') filtered.sort((a, b) => a.price / a.value - b.price / b.value);
+  if (sort === 'new') filtered.reverse();
+  const cards = filtered.map(item => '<article class="card product-card">' + productPhoto(item) + '<div class="card-body">' +
+    '<div class="listing-meta"><small>' + esc(item.seller) + '</small><small>' + (item.checked ? 'Проверено' : 'С рук') + '</small></div>' +
+    '<h3>' + esc(item.name) + '</h3><strong class="listing-price">' + money(item.price) + '</strong>' +
+    '<p class="muted description">' + esc(item.description) + '</p>' +
+    rows([['Исправная на рынке', money(item.value)], ['Диагностика', item.checked ? conditions[item.condition].label : 'Доступна за 400 ₽']]) +
+    (item.checked ? diagnostics(item) : '') + '<div class="actions">' + button('Написать продавцу', 'seller', item.id, { primary: true }) +
+    button('Проверить', 'check', item.id, { disabled: item.checked || state.cash < 400 }) + '</div></div></article>');
+  return '<div class="section-head"><div><p class="eyebrow">НАЙДИ СВОЮ СЛЕДУЮЩУЮ СДЕЛКУ</p><h2>Рынок техники</h2></div><span class="pill">' +
+    filtered.length + ' объявлений</span></div><form id="search-form" class="market-toolbar"><input name="search" type="search" aria-label="Поиск техники" placeholder="Телефон, ноутбук, приставка…" value="' + esc(search) + '">' +
+    '<button>Найти</button><select id="category" aria-label="Категория техники">' + options + '</select><select id="sort" aria-label="Сортировка">' +
+    [['new', 'Сначала новые'], ['cheap', 'Сначала дешевле'], ['value', 'По цене к оценке']].map(([value, name]) => '<option value="' + value + '"' + (sort === value ? ' selected' : '') + '>' + name + '</option>').join('') +
+    '</select></form><p class="muted">' + trend().title + '. Иллюстрации показывают категорию товара. Детали указаны в описании.</p>' +
+    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">По этому запросу объявлений пока нет. Измени поиск или загрузи ещё.</p>') +
     '<div class="market-more">' + button('Загрузить ещё объявления', 'more', '', { primary: true }) + '</div>';
 }
 
@@ -143,31 +253,34 @@ function stockView() {
   const cards = state.stock.map(item => {
     const repair = repairCost(item);
     const listed = item.ask !== null;
-    return '<article class="card">' + header(item) +
-      rows([['Состояние', conditions[item.condition].label], ['Вложено', money(item.cost)],
-        ['Выкуп', money(valuation(item))], ['Статус', listed ? 'В продаже за ' + money(item.ask) : 'На складе']]) +
-      (item.checked ? diagnostics(item) : '') +
-      '<form class="listing-form" data-item="' + esc(item.id) + '"><label>Цена объявления, ₽<input name="price" type="number" min="100" max="9999999" step="1" required value="' +
-      (item.ask ?? round(valuation(item) * 1.17)) + '"></label><button class="primary">' + (listed ? 'Обновить цену' : 'Выставить') + '</button></form>' +
+    const suggested = round(valuation(item) * 1.17);
+    return '<article class="card product-card">' + productPhoto(item) + '<div class="card-body"><h3>' + esc(item.name) + '</h3>' +
+      '<p class="sale-status" data-sale-status="' + esc(item.id) + '">' + saleStatus(item) + '</p>' +
+      rows([['Состояние', conditions[item.condition].label], ['Вложено', money(item.cost)], ['Выкуп сейчас', money(valuation(item))]]) +
+      (item.checked ? diagnostics(item) : '<div class="actions">' + button('Диагностика · 400 ₽', 'stock-check', item.id, { disabled: state.cash < 400 }) + '</div>') +
+      '<form class="listing-form" data-item="' + esc(item.id) + '"><label>Цена продажи, ₽<input name="price" type="number" min="100" max="9999999" step="1" required value="' +
+      (item.ask ?? suggested) + '"></label><button class="primary">' + (listed ? 'Обновить цену' : 'Выставить на продажу') + '</button></form>' +
+      '<p class="price-hint">Ориентир — ' + money(suggested) + '. ' + (item.ask > valuation(item) * 1.45 ? 'Высокая цена замедляет отклики.' : 'Близкая к рынку цена привлекает больше покупателей.') + '</p>' +
       '<div class="actions">' + button('Быстрый выкуп', 'liquidate', item.id) +
       (repair ? button('Ремонт · ' + money(repair), 'repair', item.id, { disabled: state.cash < repair }) : '') +
-      (listed ? button('Снять объявление', 'unlist', item.id) : '') + '</div></article>';
+      button(item.promoted ? 'Фото готовы' : 'Хорошие фото · 200 ₽', 'photos', item.id, { disabled: item.promoted || state.cash < 200 }) +
+      (listed ? button('Отклики', 'item-chat', item.id) + button('Снять', 'unlist', item.id) : '') + '</div></div></article>';
   });
-  return '<div class="section-head"><h2>Склад</h2><span>' + state.stock.length + ' / ' + homes[state.home].capacity +
-    ' мест</span></div><p class="muted">Выставь технику по своей цене. Покупатели начнут писать со следующего игрового дня.</p>' +
-    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">Склад пока пуст. Начни с объявления на рынке.</p>');
+  return '<div class="section-head"><div><p class="eyebrow">ТВОЯ ТЕХНИКА</p><h2>Склад и продажи</h2></div><span class="pill">' + state.stock.length + ' / ' + homes[state.home].capacity +
+    ' мест</span></div><div class="tip-card"><strong>Покупка → объявление → переписка → продажа</strong><p>Назначь цену и нажми «Выставить на продажу». Первый покупатель заглянет через 15–25 секунд. Можно ускорить ожидание кнопкой «Следующий день».</p></div>' +
+    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<div class="empty"><h3>Место для будущих находок</h3><p>Купи что-нибудь на рынке и подготовь своё первое объявление.</p>' + button('На рынок →', 'navigate', 'market', { primary: true }) + '</div>');
 }
 
 function chatView() {
   const current = state.threads.find(thread => thread.id === activeThread);
   const threads = state.threads.map(thread => '<button type="button" class="thread" data-action="thread" data-id="' +
-    esc(thread.id) + '" aria-pressed="' + (thread === current) + '"><strong>' + esc(thread.name) +
-    (thread.unread ? ' · новое' : '') + '</strong><small>' + esc(thread.itemName) + '</small></button>').join('');
+    esc(thread.id) + '" aria-pressed="' + (thread === current) + '"><span class="avatar">' + esc(thread.name.slice(0, 1)) + '</span><span class="thread-copy"><strong>' + esc(thread.name) +
+    (thread.unread ? ' · новое' : '') + '</strong><small>' + esc(thread.itemName) + '</small><small class="thread-preview">' + (thread.closed ? 'Завершено' : thread.type === 'buyer' ? 'Покупатель · ' + money(thread.offer) : 'Продавец') + '</small></span></button>').join('');
   if (!threads) return '<div class="section-head"><h2>Сообщения</h2></div><p class="empty">Начни чат с продавцом на рынке или выставь товар, чтобы тебе написали покупатели.</p>';
   if (!current) return '<div class="section-head"><h2>Сообщения</h2></div><div class="threads">' + threads + '</div>';
   const messages = current.messages.map(message => '<div class="message' + (message.mine ? ' mine' : '') +
     '"><small>' + (message.mine ? 'Ты' : esc(current.name)) + '</small><p>' + esc(message.text) + '</p></div>').join('');
-  const offer = current.offer === null ? '' : '<p class="accent">Предложение: ' + money(current.offer) + '</p>';
+  const offer = current.offer === null ? '' : '<div class="offer-box"><span>Предложение по сделке</span><strong>' + money(current.offer) + '</strong></div>';
   const actions = current.closed ? '<p class="muted">Переписка завершена.</p>' :
     '<div class="actions">' + button(current.type === 'seller' ? 'Есть скидка?' : 'Предложить цену объявления', 'discount', current.id) +
     button(current.type === 'seller' ? 'Какая комплектация?' : 'Когда заберёшь?', 'details', current.id) +
@@ -193,7 +306,7 @@ function homeView() {
     '</div><p class="muted">Аренда списывается каждые 7 игровых дней. Если денег не хватит, бабушка примет тебя обратно, а техника останется у тебя. Новые покупки будут доступны, когда на полках освободится место.</p>';
 }
 
-function render(message = '') {
+function render(message = '', persist = true) {
   const total = capital();
   if (!state.reached && total >= target) {
     state.reached = true;
@@ -206,19 +319,23 @@ function render(message = '') {
   el('goal').textContent = money(total) + ' / ' + money(target) + (state.reached ? ' · достигнут' : '');
   el('progress').value = Math.max(0, total);
   el('notice').textContent = message;
-  const unread = state.threads.filter(thread => thread.unread).length;
+  const unread = state.threads.filter(thread => thread.unread && !thread.closed).length;
   document.querySelectorAll('[data-tab]').forEach(control => {
     control.setAttribute('aria-pressed', control.dataset.tab === activeTab);
-    if (control.dataset.tab === 'chat') control.textContent = 'Сообщения' + (unread ? ' (' + unread + ')' : '');
+    if (control.dataset.tab === 'chat') {
+      const label = control.querySelector('.nav-label') ?? control;
+      label.textContent = 'Сообщения' + (unread ? ' (' + unread + ')' : '');
+    }
   });
-  const views = { market: marketView, stock: stockView, chat: chatView, home: homeView,
+  const views = { desk: deskView, market: marketView, stock: stockView, chat: chatView, home: homeView,
     history: () => '<div class="section-head"><h2>Журнал</h2><span>Продаж: ' + state.sales + ' · Прибыль: ' + money(state.profit) +
       '</span></div><div class="panel">' + (state.history.length ? '<ol>' +
       state.history.map(entry => '<li>' + esc(entry) + '</li>').join('') + '</ol>' : 'Здесь появятся сделки и события.') + '</div>' };
+  if (el('sidebar-home')) el('sidebar-home').textContent = homes[state.home].name;
   el('view').innerHTML = views[activeTab]();
   const messages = el('messages');
   if (messages) messages.scrollTop = messages.scrollHeight;
-  save();
+  if (persist) save();
 }
 
 function openThread(thread) {
@@ -266,7 +383,9 @@ function buy(thread) {
   state.market = state.market.filter(entry => entry !== item);
   log('Куплено: ' + item.name + ' за ' + money(thread.offer) + '.');
   closeChats('seller', item.id, 'Договорились, техника у тебя.');
-  return 'Покупка оформлена. Техника на складе.';
+  state.purchases += 1;
+  activeTab = 'stock';
+  return 'Техника у тебя! Выставь объявление ниже, чтобы появились покупатели.';
 }
 
 function sell(item, price) {
@@ -279,10 +398,10 @@ function sell(item, price) {
   return 'Продано за ' + money(price) + '.';
 }
 
-function incoming(item) {
+function incoming(item, maximum = 4) {
   const conversations = state.threads.filter(thread => thread.type === 'buyer' && thread.itemId === item.id);
   for (const thread of conversations) {
-    if (!thread.closed && state.day - (thread.createdDay ?? state.day - 3) >= 3) {
+    if (!thread.closed && (state.day - (thread.createdDay ?? state.day - 3) >= 3 || Date.now() - (thread.createdAt ?? Date.now()) > 180000)) {
       addMessage(thread, 'Я уже нашёл другой вариант. Удачи с продажей!');
       thread.offer = null;
       thread.closed = true;
@@ -293,14 +412,14 @@ function incoming(item) {
   const recent = new Set(conversations.slice(0, 8).map(thread => thread.name));
   const names = buyers.filter(name => !recent.has(name) && !active.some(thread => thread.name === name));
   const overpriced = item.ask > valuation(item) * 1.45;
-  const count = Math.min(names.length, 6 - active.length, overpriced ? 1 : Math.floor(rand(2, 5)));
+  const count = Math.min(names.length, 6 - active.length, maximum, overpriced ? 1 : Math.floor(rand(2, 5)));
   for (let index = 0; index < count; index += 1) {
     const [name] = names.splice(Math.floor(Math.random() * names.length), 1);
     const style = pick(buyerStyles);
-    const limit = round(valuation(item) * rand(...style.ceiling));
+    const limit = round(valuation(item) * (rand(...style.ceiling) + (item.promoted ? .05 : 0)));
     const offer = Math.min(item.ask, round(Math.min(limit, item.ask * rand(...style.opening))));
     const thread = { id: 'buyer-' + state.nextItem++, type: 'buyer', itemId: item.id, itemName: item.name,
-      createdDay: state.day, name, limit, offer, messages: [], closed: false, unread: true };
+      createdDay: state.day, createdAt: Date.now(), name, limit, offer, messages: [], closed: false, unread: true };
     state.threads.unshift(thread);
     addMessage(thread, pick(greetings) + (offer < item.ask
       ? ' ' + style.line + money(offer) + '?' : ' Готов забрать за ' + money(offer) + '.'));
@@ -391,6 +510,7 @@ function move(id) {
   const home = homes[id];
   if (!home || id === state.home || state.cash < home.rent || state.stock.length > home.capacity) return '';
   state.home = id;
+  if (id !== 'grandma') state.everRented = true;
   state.cash -= home.rent;
   state.rentDue = home.rent ? state.day + 7 : null;
   const message = 'Переезд: ' + home.name + (home.rent ? '. Оплачено за неделю: ' + money(home.rent) + '.' : '.');
@@ -420,6 +540,7 @@ function advance() {
     item.demand = rand(.90, 1.10);
     if (item.ask !== null && state.day >= (item.buyerDue ?? state.day)) {
       count += incoming(item);
+      item.nextBuyerAt = Date.now() + buyerDelay(item);
       item.buyerDue = state.day + (item.ask > valuation(item) * 1.45 ? 2 : 1);
     }
   }
@@ -427,7 +548,33 @@ function advance() {
   return notices.join(' ');
 }
 
+function buyerDelay(item) {
+  const slow = item.ask > valuation(item) * 1.45;
+  return Math.round(rand(slow ? 45000 : 18000, slow ? 65000 : 32000) * (item.promoted ? .75 : 1));
+}
+
 function handleAction(action, id) {
+  if (action === 'navigate') { navigate(id); return ''; }
+  if (action === 'item-chat') {
+    const thread = state.threads.find(entry => entry.type === 'buyer' && entry.itemId === id && !entry.closed);
+    if (thread) { openThread(thread); return ''; }
+    return 'Пока нет активных предложений. Статус ожидания виден на складе.';
+  }
+  if (action === 'claim') {
+    const task = tasks().find(entry => entry.id === id);
+    if (!task?.done || state.claimed.includes(id)) return '';
+    state.claimed.push(id);
+    state.cash += task.reward;
+    log('Награда «' + task.title + '»: ' + money(task.reward) + '.');
+    return 'Награда получена: ' + money(task.reward) + '.';
+  }
+  if (action === 'work') {
+    if (state.workDay === state.day) return '';
+    state.workDay = state.day;
+    state.cash += 1000;
+    log('Подработка у соседа: +1 000 ₽.');
+    return 'Сосед поблагодарил за помощь. Ты заработал 1 000 ₽.';
+  }
   const thread = state.threads.find(entry => entry.id === id);
   if (action === 'more') {
     state.batch += 1;
@@ -469,6 +616,16 @@ function handleAction(action, id) {
   }
   const item = state.stock.find(entry => entry.id === id);
   if (!item) return '';
+  if (action === 'stock-check' && !item.checked && state.cash >= 400) {
+    item.checked = true; state.cash -= 400; item.cost += 400;
+    log('Диагностика ' + item.name + ': ' + conditions[item.condition].label + '.');
+    return 'Проверка завершена. Открой отчёт диагностики на карточке.';
+  }
+  if (action === 'photos' && !item.promoted && state.cash >= 200) {
+    item.promoted = true; state.cash -= 200; item.cost += 200;
+    log('Подготовлены фотографии для ' + item.name + ': 200 ₽.');
+    return 'Объявление стало привлекательнее. Покупатели будут писать чаще.';
+  }
   if (action === 'liquidate') return sell(item, valuation(item));
   if (action === 'unlist') {
     item.ask = null;
@@ -496,7 +653,10 @@ el('view').addEventListener('click', event => {
 el('view').addEventListener('submit', event => {
   const form = event.target;
   event.preventDefault();
-  if (form.id === 'chat-form') {
+  if (form.id === 'search-form') {
+    search = form.elements.search.value.trim();
+    render();
+  } else if (form.id === 'chat-form') {
     const thread = state.threads.find(entry => entry.id === activeThread);
     const message = form.elements.message.value.trim();
     if (message) render(send(thread, message));
@@ -506,39 +666,89 @@ el('view').addEventListener('submit', event => {
     if (!item || !form.reportValidity()) return;
     const first = item.ask === null;
     item.ask = form.elements.price.valueAsNumber;
-    if (first) item.buyerDue = state.day + 1;
+    if (first) {
+      item.buyerDue = state.day + 1;
+      item.listedAt = Date.now();
+      item.nextBuyerAt = Date.now() + Math.round(rand(15000, 25000));
+    }
     log('Объявление: ' + item.name + ' за ' + money(item.ask) + '.');
-    render(first ? 'Объявление опубликовано. Отклики могут прийти со следующего дня.' : 'Цена обновлена.');
+    render(first ? 'Объявление опубликовано. Первый отклик ожидается через 15–25 секунд.' : 'Цена обновлена.');
   }
 });
 
 el('view').addEventListener('change', event => {
-  if (event.target.id !== 'category') return;
-  category = event.target.value;
+  if (event.target.id === 'category') category = event.target.value;
+  else if (event.target.id === 'sort') sort = event.target.value;
+  else return;
+  const id = event.target.id;
   render();
-  el('category').focus();
+  el(id).focus();
 });
 
 document.querySelector('.tabs').addEventListener('click', event => {
   const control = event.target.closest('[data-tab]');
   if (!control) return;
-  activeTab = control.dataset.tab;
-  if (activeTab === 'chat') {
-    const current = state.threads.find(thread => thread.unread) ??
-      state.threads.find(thread => thread.id === activeThread) ?? state.threads[0];
-    if (current) openThread(current);
-  }
+  navigate(control.dataset.tab);
   render();
 });
 
 el('next').addEventListener('click', () => render(advance()));
 el('restart').addEventListener('click', () => {
   if (!confirm('Начать заново? Текущий прогресс будет сброшен.')) return;
-  state = fresh();
-  activeTab = 'market';
+  notification.hidden = true;
+  state = normalize(fresh());
+  activeTab = 'desk';
   activeThread = '';
   category = '';
+  search = '';
   render('Ты снова начинаешь у бабушки.');
 });
 
+const notification = document.createElement('div');
+let notificationTimeout;
+notification.className = 'notification';
+notification.hidden = true;
+notification.addEventListener('click', event => {
+  notification.hidden = true;
+  if (event.target.closest('[data-dismiss]')) return;
+  navigate('chat');
+  render();
+});
+document.body.append(notification);
+
+function tick() {
+  if (document.hidden) return;
+  let count = 0;
+  let processed = false;
+  const now = Date.now();
+  for (const item of state.stock) {
+    if (item.ask === null || now < item.nextBuyerAt) continue;
+    processed = true;
+    count += incoming(item, 1);
+    item.nextBuyerAt = now + buyerDelay(item);
+  }
+  document.querySelectorAll('[data-sale-status]').forEach(node => {
+    const item = state.stock.find(entry => entry.id === node.dataset.saleStatus);
+    if (item) node.textContent = saleStatus(item);
+  });
+  if (!processed) return;
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (!typing) render();
+  else save();
+  const label = document.querySelector('[data-tab="chat"] .nav-label') ?? document.querySelector('[data-tab="chat"]');
+  label.textContent = 'Сообщения (' + state.threads.filter(thread => thread.unread && !thread.closed).length + ')';
+  if (!count) return;
+  notification.innerHTML = '<button class="notification-open">Новое предложение покупателя · открыть →</button><button data-dismiss aria-label="Закрыть уведомление">×</button>';
+  notification.hidden = false;
+  clearTimeout(notificationTimeout);
+  notificationTimeout = setTimeout(() => { notification.hidden = true; }, 12000);
+}
+
+window.addEventListener('storage', event => {
+  if (event.key !== key || !event.newValue) return;
+  state = normalize(load());
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (!typing) render('', false);
+});
+setInterval(tick, 1000);
 render();
