@@ -112,3 +112,9 @@ footer { margin-top: 24px; }
 
 .listing-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .listing-form label { flex: 1 1 125px; }
+
+.market-more { display: flex; justify-content: center; margin: 20px 0; }
+.diagnostics { padding: 10px 0; border-top: 1px solid var(--line); }
+.diagnostics summary { cursor: pointer; font-weight: 700; }
+.diagnostics dl { margin-top: 8px; }
+.diagnostics dt, .diagnostics dd { overflow-wrap: anywhere; }

@@ -20,7 +20,13 @@ const legacyProducts = [
   ['Консоль Xbox Series S', 'Консоли', '🎮', 27500], ['Геймпад DualSense', 'Консоли', '🎮', 6500],
   ['Наушники Sony WH-CH720N', 'Аудио', '🎧', 8200], ['Колонка JBL Flip 5', 'Аудио', '🔊', 7200]
 ];
-const buyers = ['Алина', 'Марат', 'Костя', 'Вероника', 'Лёша', 'Лиза', 'Никита', 'Олег', 'Маша', 'Ринат'];
+const buyers = ['Алина', 'Марат', 'Костя', 'Вероника', 'Лёша', 'Лиза', 'Никита', 'Олег', 'Маша', 'Ринат',
+  'Соня', 'Илья', 'Вика', 'Тимур', 'Саша', 'Даша', 'Артём', 'Полина', 'Антон', 'Катя'];
+const buyerStyles = [
+  { ceiling: [1.01, 1.17], opening: [.69, .83], line: 'Бюджет ограничен. Уступишь до ' },
+  { ceiling: [1.12, 1.34], opening: [.82, .96], line: 'Могу подъехать вечером. Договоримся на ' },
+  { ceiling: [1.22, 1.48], opening: [.94, 1.04], line: 'Если всё как в объявлении, заберу за ' }
+];
 const greetings = ['Привет! Объявление актуально?', 'Добрый день! Ещё продаёте?', 'Здравствуйте, заинтересовался объявлением.'];
 const pick = values => values[Math.floor(Math.random() * values.length)];
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -105,6 +111,11 @@ function button(label, action, id = '', options = {}) {
     (primary ? ' class="primary"' : '') + (disabled ? ' disabled' : '') + '>' + esc(label) + '</button>';
 }
 
+function diagnostics(item) {
+  return '<details class="diagnostics" open><summary>Отчёт диагностики · ' +
+    esc(conditions[item.condition].label) + '</summary>' + rows(Market.diagnose(item)) + '</details>';
+}
+
 function marketView() {
   const categories = ['', ...Market.categories];
   const options = categories.map(name => '<option value="' + esc(name) + '"' +
@@ -112,14 +123,16 @@ function marketView() {
   const cards = state.market.filter(item => !category || item.category === category).map(item =>
     '<article class="card">' + header(item) + '<p class="muted">' + esc(item.description) + '</p>' +
     rows([['Продавец', item.seller], ['Цена', money(item.price)], ['Исправная на рынке', money(item.value)],
-      ['Диагностика', item.checked ? conditions[item.condition].label : 'Не проводилась']]) +
+      ['Диагностика', item.checked ? 'Проведена' : 'Не проводилась']]) +
+    (item.checked ? diagnostics(item) : '') +
     '<div class="actions">' + button('Написать', 'seller', item.id, { primary: true }) +
     button('Проверить · 400 ₽', 'check', item.id, { disabled: item.checked || state.cash < 400 }) + '</div></article>'
   );
   return '<div class="section-head"><h2>Рынок</h2><div class="actions"><select id="category" aria-label="Категория техники">' +
-    options + '</select>' + button('Новая подборка', 'refresh') + '</div></div>' +
+    options + '</select></div></div>' +
     '<p class="muted">У каждого продавца свои условия. Напиши, чтобы обсудить цену или договориться о покупке.</p>' +
-    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">В этой категории сейчас нет объявлений.</p>');
+    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">В этой категории сейчас нет объявлений.</p>') +
+    '<div class="market-more">' + button('Загрузить ещё объявления', 'more', '', { primary: true }) + '</div>';
 }
 
 function repairCost(item) {
@@ -133,6 +146,7 @@ function stockView() {
     return '<article class="card">' + header(item) +
       rows([['Состояние', conditions[item.condition].label], ['Вложено', money(item.cost)],
         ['Выкуп', money(valuation(item))], ['Статус', listed ? 'В продаже за ' + money(item.ask) : 'На складе']]) +
+      (item.checked ? diagnostics(item) : '') +
       '<form class="listing-form" data-item="' + esc(item.id) + '"><label>Цена объявления, ₽<input name="price" type="number" min="100" max="9999999" step="1" required value="' +
       (item.ask ?? round(valuation(item) * 1.17)) + '"></label><button class="primary">' + (listed ? 'Обновить цену' : 'Выставить') + '</button></form>' +
       '<div class="actions">' + button('Быстрый выкуп', 'liquidate', item.id) +
@@ -140,7 +154,7 @@ function stockView() {
       (listed ? button('Снять объявление', 'unlist', item.id) : '') + '</div></article>';
   });
   return '<div class="section-head"><h2>Склад</h2><span>' + state.stock.length + ' / ' + homes[state.home].capacity +
-    ' мест</span></div><p class="muted">Выставь технику по своей цене. Покупатели напишут в «Сообщения».</p>' +
+    ' мест</span></div><p class="muted">Выставь технику по своей цене. Покупатели начнут писать со следующего игрового дня.</p>' +
     (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">Склад пока пуст. Начни с объявления на рынке.</p>');
 }
 
@@ -224,7 +238,7 @@ function startSeller(item) {
   let thread = state.threads.find(entry => entry.id === id);
   if (!thread) {
     thread = { id, type: 'seller', itemId: item.id, itemName: item.name, name: item.seller,
-      offer: item.price, messages: [], closed: false, unread: false };
+      offer: item.price, firm: Math.random() < .36, attempts: 0, messages: [], closed: false, unread: false };
     state.threads.unshift(thread);
     addMessage(thread, pick(['Привет! Да, ещё продаю.', 'Добрый день, объявление актуально.', 'На связи. Могу сегодня встретиться.']) +
       ' Цена ' + money(item.price) + '.');
@@ -248,7 +262,7 @@ function buy(thread) {
   if (state.stock.length >= homes[state.home].capacity) return 'На складе нет места. Освободи полку или сними жильё побольше.';
   state.cash -= thread.offer;
   state.stock.push({ id: 'item-' + state.nextItem++, name: item.name, category: item.category,
-    icon: item.icon, value: item.value, condition: item.condition, cost: thread.offer + (item.checked ? 400 : 0), ask: null, demand: rand(.94, 1.06) });
+    icon: item.icon, value: item.value, condition: item.condition, checked: item.checked, cost: thread.offer + (item.checked ? 400 : 0), ask: null, demand: rand(.94, 1.06) });
   state.market = state.market.filter(entry => entry !== item);
   log('Куплено: ' + item.name + ' за ' + money(thread.offer) + '.');
   closeChats('seller', item.id, 'Договорились, техника у тебя.');
@@ -266,17 +280,32 @@ function sell(item, price) {
 }
 
 function incoming(item) {
-  const existing = state.threads.filter(thread => thread.type === 'buyer' && thread.itemId === item.id && !thread.closed);
-  if (existing.length >= 2) return false;
-  const name = pick(buyers.filter(candidate => !existing.some(thread => thread.name === candidate)));
-  const limit = round(valuation(item) * rand(1.05, 1.39));
-  const offer = Math.min(item.ask, round(Math.min(limit, item.ask * rand(.77, .98))));
-  const thread = { id: 'buyer-' + state.nextItem++, type: 'buyer', itemId: item.id, itemName: item.name,
-    name, limit, offer, messages: [], closed: false, unread: true };
-  state.threads.unshift(thread);
-  addMessage(thread, pick(greetings) + (offer < item.ask
-    ? ' Уступишь до ' + money(offer) + '? Могу забрать.' : ' Готов забрать за ' + money(offer) + '.'));
-  return true;
+  const conversations = state.threads.filter(thread => thread.type === 'buyer' && thread.itemId === item.id);
+  for (const thread of conversations) {
+    if (!thread.closed && state.day - (thread.createdDay ?? state.day - 3) >= 3) {
+      addMessage(thread, 'Я уже нашёл другой вариант. Удачи с продажей!');
+      thread.offer = null;
+      thread.closed = true;
+    }
+  }
+
+  const active = conversations.filter(thread => !thread.closed);
+  const recent = new Set(conversations.slice(0, 8).map(thread => thread.name));
+  const names = buyers.filter(name => !recent.has(name) && !active.some(thread => thread.name === name));
+  const overpriced = item.ask > valuation(item) * 1.45;
+  const count = Math.min(names.length, 6 - active.length, overpriced ? 1 : Math.floor(rand(2, 5)));
+  for (let index = 0; index < count; index += 1) {
+    const [name] = names.splice(Math.floor(Math.random() * names.length), 1);
+    const style = pick(buyerStyles);
+    const limit = round(valuation(item) * rand(...style.ceiling));
+    const offer = Math.min(item.ask, round(Math.min(limit, item.ask * rand(...style.opening))));
+    const thread = { id: 'buyer-' + state.nextItem++, type: 'buyer', itemId: item.id, itemName: item.name,
+      createdDay: state.day, name, limit, offer, messages: [], closed: false, unread: true };
+    state.threads.unshift(thread);
+    addMessage(thread, pick(greetings) + (offer < item.ask
+      ? ' ' + style.line + money(offer) + '?' : ' Готов забрать за ' + money(offer) + '.'));
+  }
+  return count;
 }
 
 function parsePrice(message) {
@@ -290,11 +319,19 @@ function parsePrice(message) {
 function sellerReply(thread, item, amount, discount, message) {
   if (amount !== null || discount) {
     const proposal = amount ?? round(thread.offer * .9);
+    if (proposal >= thread.offer) return 'Моя цена — ' + money(thread.offer) + '. Подтверди, если подходит.';
+    thread.firm ??= Math.random() < .36;
+    thread.attempts = (thread.attempts ?? 0) + 1;
+    if (thread.firm || thread.attempts > 3 || proposal < item.floor * .72) {
+      return pick(['Нет, дешевле не отдам.', 'Спасибо за предложение, но цена окончательная.',
+        'Не готов уступать.']) + ' Моя цена — ' + money(thread.offer) + '.';
+    }
     if (proposal >= item.floor) {
-      thread.offer = Math.min(proposal, thread.offer);
+      thread.offer = proposal;
       return 'Договорились, отдам за ' + money(thread.offer) + '.';
     }
-    const counter = Math.min(thread.offer, round(item.floor + (thread.offer - item.floor) * .32));
+    const counter = Math.max(item.floor, round(item.floor + (thread.offer - item.floor) * .32));
+    if (counter >= thread.offer) return 'Ниже этой цены уже не смогу: ' + money(thread.offer) + '.';
     thread.offer = counter;
     return 'За столько не готов. Могу за ' + money(counter) + '.';
   }
@@ -381,9 +418,9 @@ function advance() {
   let count = 0;
   for (const item of state.stock) {
     item.demand = rand(.90, 1.10);
-    if (item.ask !== null && state.day >= item.buyerDue && incoming(item)) {
-      count += 1;
-      item.buyerDue = state.day + (item.ask > valuation(item) * 1.4 ? 2 : 1);
+    if (item.ask !== null && state.day >= (item.buyerDue ?? state.day)) {
+      count += incoming(item);
+      item.buyerDue = state.day + (item.ask > valuation(item) * 1.45 ? 2 : 1);
     }
   }
   notices.push(count ? 'Новые переписки с покупателями: ' + count + '.' : 'На рынке новая подборка.');
@@ -392,9 +429,10 @@ function advance() {
 
 function handleAction(action, id) {
   const thread = state.threads.find(entry => entry.id === id);
-  if (action === 'refresh') {
-    refreshMarket();
-    return 'Свежие объявления уже на рынке.';
+  if (action === 'more') {
+    state.batch += 1;
+    state.market.push(...Market.generate(state.batch));
+    return 'Добавлены новые объявления. Предыдущие остались в ленте.';
   }
   if (action === 'move') return move(id);
   if (thread) {
@@ -468,12 +506,9 @@ el('view').addEventListener('submit', event => {
     if (!item || !form.reportValidity()) return;
     const first = item.ask === null;
     item.ask = form.elements.price.valueAsNumber;
-    if (first) {
-      item.buyerDue = state.day + 1;
-      incoming(item);
-    }
+    if (first) item.buyerDue = state.day + 1;
     log('Объявление: ' + item.name + ' за ' + money(item.ask) + '.');
-    render(first ? 'Объявление опубликовано. Покупатель уже написал.' : 'Цена обновлена.');
+    render(first ? 'Объявление опубликовано. Отклики могут прийти со следующего дня.' : 'Цена обновлена.');
   }
 });
 
