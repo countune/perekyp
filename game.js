@@ -254,7 +254,10 @@ function marketView() {
     '<select id="sort" aria-label="Сортировка">' +
     [['new', 'Сначала новые'], ['cheap', 'Сначала дешевле'], ['value', 'По цене к оценке']].map(([value, name]) => '<option value="' + value + '"' + (sort === value ? ' selected' : '') + '>' + name + '</option>').join('') +
     '</select></form><p class="muted">' + trend().title + '. Иллюстрации показывают категорию товара. Детали указаны в описании.</p>' +
-    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">По этому запросу объявлений пока нет. Измени поиск или загрузи ещё.</p>') +
+    (cards.length ? '<div class="grid">' + cards.join('') + '</div>' : '<p class="empty">' +
+      (rarityFilter && !category && !search
+        ? 'В загруженных объявлениях пока нет этой редкости. Загрузи ещё, чтобы продолжить поиск.'
+        : 'По этому запросу объявлений пока нет. Измени поиск или загрузи ещё.') + '</p>') +
     '<div class="market-more">' + button('Загрузить ещё объявления', 'more', '', { primary: true }) + '</div>';
 }
 

@@ -267,8 +267,23 @@ window.Market = (() => {
     });
   }
 
+  // Reserve one listing in selected batches so even a streak of common drops
+  // cannot make the highest rarities disappear from the market.
+  const scheduledRarities = {
+    0: 'secret',
+    2: 'legendary',
+    4: 'exotic',
+    5: 'legendary',
+    7: 'legendary',
+    8: 'exotic',
+    10: 'legendary'
+  };
+  const rarityCycle = 12;
+
   function generate(batch) {
     const sellerPool = [...sellers];
+    const scheduled = rarities.find(rarity => rarity.id === scheduledRarities[batch % rarityCycle]);
+    const scheduledIndex = scheduled ? Math.floor(Math.random() * groups.length) : -1;
     return groups.map((group, index) => {
       // Draw from alternating halves so a model cannot return on the next day.
       const offset = (batch + index) % 2 * (group.models.length / 2);
@@ -277,7 +292,7 @@ window.Market = (() => {
       const variant = pick(variants);
       const quality = Math.random();
       const condition = quality < .48 ? 0 : quality < .79 ? 1 : 2;
-      const rarity = rollRarity();
+      const rarity = index === scheduledIndex ? scheduled : rollRarity();
       const value = round(baseValue * range(.92, 1.12) * rarity.multiplier);
       const price = round(value * conditionValue[condition] * range(.72, 1.08));
       const floor = Math.min(price - 100, round(price * range(.82, .97)));
