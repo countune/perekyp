@@ -3,48 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#141e36">
-  <title>Перекуп — с нуля до первого капитала</title>
+  <meta name="theme-color" content="#141420">
+  <link rel="icon" href="data:,">
+  <title>Перекуп — симулятор перепродажи техники</title>
+  <link rel="stylesheet" href="icons.css">
   <link rel="stylesheet" href="style.css">
   <script src="market.js" defer></script>
+  <script src="shift.js" defer></script>
+  <script src="ui.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
   <div class="game-shell">
     <aside class="sidebar">
-      <div class="identity">
-        <div class="brand-mark" aria-hidden="true"></div>
-        <div>
-          <h1 class="brand">Перекуп<span>.</span></h1>
-          <p>Симулятор перепродажи</p>
-        </div>
-      </div>
+      <h1 class="brand"><span class="sprite extra" style="background-position:33.333% 66.667%"></span>Перекуп</h1>
+      <div id="player"></div>
       <nav class="tabs" aria-label="Разделы игры">
-        <button type="button" data-tab="desk" aria-pressed="true"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-label">Мой день</span></button>
-        <button type="button" data-tab="market" aria-pressed="false"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label">Рынок</span></button>
-        <button type="button" data-tab="stock" aria-pressed="false"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Склад</span></button>
-        <button type="button" data-tab="chat" aria-pressed="false"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Сообщения</span></button>
-        <button type="button" data-tab="home" aria-pressed="false"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Жильё</span></button>
-        <button type="button" data-tab="history" aria-pressed="false"><span class="nav-icon" aria-hidden="true">≡</span><span class="nav-label">Журнал</span></button>
+        <button data-tab="desk" data-short="День"><i class="ti ti-home"></i>Мой день</button>
+        <button data-tab="market" data-short="Рынок"><i class="ti ti-building-store"></i>Рынок</button>
+        <button data-tab="stock" data-short="Склад"><i class="ti ti-box"></i>Склад<span id="qty"></span></button>
+        <button data-tab="chat" data-short="Чаты"><i class="ti ti-messages"></i>Сообщения<span id="unread"></span></button>
+        <button data-tab="home" data-short="Дом"><i class="ti ti-armchair"></i>Жильё</button>
+        <button data-tab="collection" data-short="Альбом"><i class="ti ti-cards"></i>Коллекция</button>
+        <button data-tab="history" data-short="Журнал"><i class="ti ti-book-2"></i>Журнал</button>
       </nav>
-      <div class="sidebar-profile">
-        <div class="avatar" aria-hidden="true">Я</div>
-        <div><small>Твоё жильё</small><strong id="sidebar-home">У бабушки</strong></div>
+      <div class="goal-card">
+        <div><i class="ti ti-target"></i>Первый капитал</div>
+        <progress id="progress" max="60000" aria-label="Первый капитал"></progress>
+        <div id="goal"></div>
+        <small>Деньги и техника на складе</small>
       </div>
+      <button class="settings" data-action="settings"><i class="ti ti-settings"></i>Настройки</button>
     </aside>
     <main>
       <header class="topbar">
-        <div class="progress-label">
-          <div class="goal-copy"><strong>Первый капитал</strong><span id="goal"></span></div>
-          <progress id="progress" max="60000" aria-label="Первый капитал"></progress>
-        </div>
-        <button id="next" class="primary" type="button">Следующий день <span aria-hidden="true">→</span></button>
+        <div id="stats" aria-label="Сводка"></div>
+        <button id="sound" class="square" type="button"></button>
+        <button id="next" class="primary" type="button">Следующий день <i class="ti ti-chevrons-right"></i></button>
       </header>
-      <div class="stats" id="stats" aria-label="Сводка"></div>
-      <p id="notice" class="notice" role="status"></p>
       <section id="view" aria-label="Игровая площадка"></section>
-      <footer><small id="save-status"></small><button id="restart" type="button">Новая игра</button></footer>
+      <footer><small id="save-status"></small><button class="link" data-action="settings"><i class="ti ti-settings"></i>Настройки</button></footer>
     </main>
+  </div>
+  <dialog id="modal"></dialog>
+  <dialog id="shift"></dialog>
+  <div class="toasts">
+    <div id="notice" role="status" hidden></div>
+    <div id="notification" role="status" hidden></div>
   </div>
 </body>
 </html>

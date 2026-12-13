@@ -197,6 +197,13 @@ window.Market = (() => {
       ['Управление', 'Кнопки срабатывают', 'Кнопка нажимается туже', 'Одна кнопка не реагирует'],
       ['Корпус и детали', 'Внешне целые', 'Царапины на корпусе', 'Повреждено крепление детали']
     ],
+    drive: [
+      ['Состояние памяти', 'Запас ресурса высокий', 'Часть ресурса израсходована', 'Есть нечитаемые блоки'],
+      ['Скорость чтения', 'Соответствует заявленной', 'Скорость немного ниже заявленной', 'Скорость падает до нуля'],
+      ['Запись данных', 'Запись без ошибок', 'Запись без ошибок', 'Файлы повреждаются при копировании'],
+      ['Контроллер', 'Стабильная температура', 'Нагревается под нагрузкой', 'Перегрев и отключение при записи'],
+      ['Разъёмы', 'Контакты целые', 'Видны следы подключения', 'Накопитель определяется через раз']
+    ],
     accessory: [
       ['Основная функция', 'Тест пройден', 'Тест пройден', 'Основная функция срабатывает через раз'],
       ['Подключение', 'Передача сигнала или питания стабильна', 'Есть небольшой люфт, связь стабильна', 'Подключение прерывается'],
@@ -220,6 +227,7 @@ window.Market = (() => {
     if (/GeForce|GTX|RTX|Radeon/i.test(item.name)) return checks.graphics;
     if (/монитор/i.test(item.name)) return checks.monitor;
     if (/DualSense|Logitech G29|геймпад/i.test(item.name)) return checks.controller;
+    if (/SSD/i.test(item.name)) return checks.drive;
     if (/Osmo Mobile/i.test(item.name)) return checks.accessory;
     return checks[categoryChecks[item.category]] ?? checks.accessory;
   }
@@ -313,5 +321,6 @@ window.Market = (() => {
     });
   }
 
-  return { categories: groups.map(group => group.category), generate, diagnose, rarities };
+  const catalogue = groups.flatMap(group => group.models.map(([name]) => ({ name, category: group.category })));
+  return { catalogue, categories: groups.map(group => group.category), generate, diagnose, rarities };
 })();
