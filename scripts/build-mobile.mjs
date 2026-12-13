@@ -33,4 +33,9 @@ for (const { file, contents } of sources) {
   await writeFile(target, result);
 }
 
+if (process.argv.includes('--netlify')) {
+  await writeFile(join(output, '_redirects'), '/ /mobile/ 302\n');
+  await writeFile(join(output, '_headers'), '/mobile/sw.js\n  Cache-Control: no-cache\n');
+}
+
 console.log('Mobile app built in dist-mobile. Revision ' + revision);
