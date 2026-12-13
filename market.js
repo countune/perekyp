@@ -288,6 +288,10 @@ window.Market = (() => {
   };
   const rarityCycle = 12;
 
+  function nextSecretBatch(batch) {
+    return batch + rarityCycle - batch % rarityCycle;
+  }
+
   function generate(batch) {
     const sellerPool = [...sellers];
     const scheduled = rarities.find(rarity => rarity.id === scheduledRarities[batch % rarityCycle]);
@@ -322,5 +326,5 @@ window.Market = (() => {
   }
 
   const catalogue = groups.flatMap(group => group.models.map(([name]) => ({ name, category: group.category })));
-  return { catalogue, categories: groups.map(group => group.category), generate, diagnose, rarities };
+  return { catalogue, categories: groups.map(group => group.category), generate, diagnose, rarities, nextSecretBatch };
 })();

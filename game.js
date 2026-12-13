@@ -500,6 +500,16 @@ function handleAction(action, id) {
     state.market.push(...Market.generate(state.batch));
     return 'Добавлены новые объявления. Предыдущие остались в ленте.';
   }
+  if (action === 'find-secret') {
+    category = search = '';
+    rarityFilter = 'secret';
+    const lastBatch = Market.nextSecretBatch(state.batch);
+    while (!state.market.some(item => item.rarity === 'secret') && state.batch < lastBatch) {
+      state.batch += 1;
+      state.market.push(...Market.generate(state.batch));
+    }
+    return 'Показаны секретные объявления со всех категорий.';
+  }
   if (action === 'move') return move(id);
   if (thread) {
     if (action === 'thread') openThread(thread);

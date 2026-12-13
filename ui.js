@@ -154,8 +154,13 @@ function marketView() {
       <select id="rarity" aria-label="Редкость"><option value="">Все редкости</option>${options(Market.rarities.map(r => [r.id, r.label]), rarityFilter)}</select>
       <select id="sort" aria-label="Сортировка">${options([['new', 'Сначала новые'], ['cheap', 'Сначала дешевле'], ['value', 'По цене к оценке']], sort)}</select>
     </form>
-    <div class="heading"><small>Показано ${filtered.length} из ${state.market.length}</small>
-    ${category || rarityFilter || search ? button(icon('x') + 'Сбросить фильтры', 'reset-filter', '', 'link') : ''}</div>
+    <div class="heading market-results"><small>Показано ${filtered.length} из ${state.market.length}</small>
+      <div class="actions">
+        ${rarityFilter !== 'secret' || category || search || !filtered.length ?
+          button(icon('sparkles') + 'Найти секретные', 'find-secret', '', 'accent') : ''}
+        ${category || rarityFilter || search ? button(icon('x') + 'Сбросить фильтры', 'reset-filter', '', 'link') : ''}
+      </div>
+    </div>
     ${filtered.length ? `<div class="grid market">${filtered.map(item => marketTile(item, true)).join('')}</div>` :
       '<p class="empty">В этой подборке совпадений нет. Загрузи ещё объявления или сбрось фильтры.</p>'}
     <div class="more">${button(icon('plus') + 'Загрузить ещё объявления', 'more', '', 'primary')}</div>`;

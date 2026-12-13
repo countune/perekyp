@@ -105,6 +105,27 @@ async function run() {
     const tiers = await page.evaluate(() => Array.from({length: 12}, (_, i) =>
       Market.generate(i + 1)).flat().map(i => i.rarity));
     for (const tier of ['legendary', 'exotic', 'secret']) assert.ok(tiers.includes(tier));
+
+    await tab('market');
+    await page.evaluate(() => {
+      Math.random = () => 0;
+      state.batch = 13;
+      state.market = Market.generate(13);
+      render();
+    });
+    const beforeSearch = await saved();
+    await page.selectOption('#category', 'Аудио');
+    await action('find-secret');
+    const afterSearch = await saved();
+    assert.equal(afterSearch.batch, 24);
+    assert.equal(afterSearch.day, beforeSearch.day);
+    assert.equal(afterSearch.cash, beforeSearch.cash);
+    assert.deepEqual(afterSearch.market.slice(0, beforeSearch.market.length), beforeSearch.market);
+    assert.equal(await page.inputValue('#category'), '');
+    assert.equal(await page.inputValue('#rarity'), 'secret');
+    assert.equal(await page.locator('.market .tile[data-rarity="secret"]').count(), 1);
+    await action('reset-filter');
+
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 850 });
       for (const section of ['desk','market','chat','stock','collection','home','history']) {

@@ -214,6 +214,7 @@ footer .link{display:none}
 .check{font-variant-numeric:tabular-nums}
 .trend,.status{display:flex;align-items:center;gap:8px;color:var(--mint);font-size:14px}
 #search-form{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:10px;margin-top:22px}
+.market-results{flex-wrap:wrap}
 .search{display:flex;position:relative}
 .search input{padding-right:42px}
 .search button{position:absolute;right:1px;top:1px;bottom:1px;padding:0 10px;border:none;background:none;color:var(--lilac)}
