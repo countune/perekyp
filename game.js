@@ -2,7 +2,8 @@
 
 const target = 60000;
 const maxBuyerRaises = 2;
-const key = 'perekyp-career-v1';
+const phoneEdition = document.body.classList.contains('phone-edition');
+const key = phoneEdition ? 'perekyp-mobile-career-v1' : 'perekyp-career-v1';
 const legacyKey = 'perekyp-save-v1';
 const conditions = [
   { label: 'Исправна', value: 1, repair: 0 },
@@ -96,6 +97,7 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved && homes[saved.home] && Number.isInteger(saved.day) && Array.isArray(saved.threads) &&
         Array.isArray(saved.stock) && Array.isArray(saved.market)) return saved;
+    if (phoneEdition) return fresh();
     const old = JSON.parse(localStorage.getItem(legacyKey));
     if (!old || old.version !== 1 || !Array.isArray(old.stock)) return fresh();
     const career = fresh();
@@ -121,7 +123,7 @@ function normalize(saved) {
   saved.neon ??= true;
   saved.sound ??= false;
   saved.avatar ??= 12;
-  saved.motion ??= true;
+  saved.motion ??= !phoneEdition;
   saved.purchases ??= saved.stock.length + saved.sales;
   saved.workDay ??= 0;
   for (const item of saved.stock) {
@@ -770,6 +772,28 @@ notification.addEventListener('click', event => {
   render();
 });
 
+let refreshAfterEditing = false;
+
+function isEditing() {
+  return document.activeElement?.matches('input:not([type="checkbox"]):not([type="button"])');
+}
+
+if (phoneEdition) {
+  el('view').addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (!refreshAfterEditing || isEditing()) return;
+      refreshAfterEditing = false;
+      render('', false);
+    }, 0);
+  });
+
+  const viewport = window.visualViewport;
+  viewport?.addEventListener('resize', () => {
+    const keyboardOpen = Math.abs(viewport.scale - 1) < .02 && window.innerHeight - viewport.height > 120;
+    document.body.classList.toggle('keyboard-open', keyboardOpen);
+  });
+}
+
 function tick() {
   if (document.hidden) return;
   let count = 0;
@@ -786,8 +810,14 @@ function tick() {
     if (item) node.textContent = saleStatus(item);
   });
   if (!processed) return;
-  if (['chat','stock','desk'].includes(activeTab)) render();
-  else { hud(); save(); }
+  const refreshView = ['chat', 'stock', 'desk'].includes(activeTab);
+  if (refreshView && !(phoneEdition && isEditing())) {
+    render();
+  } else {
+    refreshAfterEditing = phoneEdition && refreshView;
+    hud();
+    save();
+  }
   if (!count) return;
   chime([880, 660]);
   notification.innerHTML = `<button>${icon('messages')}Новое предложение · открыть</button><button data-dismiss aria-label="Закрыть уведомление">${icon('x')}</button>`;

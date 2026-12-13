@@ -1,0 +1,163 @@
+.phone-edition {
+  --bottom-bar: 60px;
+  padding-bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+
+.phone-edition .game-shell {
+  display: block;
+  max-width: 760px;
+  margin-inline: auto;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.phone-edition .sidebar {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+  height: auto;
+  overflow: visible;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+}
+
+.phone-edition .brand {
+  gap: 5px;
+  padding-left: 0;
+  font-size: 21px;
+}
+
+.phone-edition .brand .sprite { width: 35px; }
+.phone-edition #player { margin-left: auto; }
+.phone-edition .profile {
+  flex-direction: row-reverse;
+  width: auto;
+  margin: 0;
+  padding: 3px 4px;
+  gap: 6px;
+  text-align: right;
+  background: none;
+  border: 0;
+}
+.phone-edition .profile strong { font-size: 12px; }
+.phone-edition .profile small { margin: 0; font-size: 11px; }
+.phone-edition .profile .sprite { width: 32px; }
+.phone-edition .profile progress, .phone-edition .goal-card { display: none; }
+.phone-edition .settings { margin: 0; padding: 0; width: 44px; font-size: 0; gap: 0; justify-content: center; }
+.phone-edition main { padding-inline: 12px; }
+
+.phone-edition button { min-height: 44px; touch-action: manipulation; }
+.phone-edition .link { min-height: 44px; }
+.phone-edition .topbar { min-height: 66px; padding-block: 9px 13px; gap: 6px; }
+.phone-edition #stats { gap: 7px; flex-wrap: wrap; }
+.phone-edition #stats span { font-size: 13px; gap: 4px; }
+.phone-edition #stats span + span { padding-left: 7px; }
+.phone-edition #stats .ti { font-size: 17px; }
+.phone-edition #sound { width: 44px; }
+.phone-edition #next { min-width: 44px; font-size: 13px; padding: 0 9px; gap: 3px; }
+.phone-edition #next::before { content: none; }
+.phone-edition #next .ti { font-size: 17px; }
+
+.phone-edition .tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-content: center;
+  width: auto;
+  margin: 0;
+  border-top: 1px solid var(--edge);
+  background: var(--sidebar);
+  box-shadow: 0 -6px 20px #0e0e1c66;
+  padding: 5px max(5px, env(safe-area-inset-right, 0px))
+    calc(5px + env(safe-area-inset-bottom, 0px)) max(5px, env(safe-area-inset-left, 0px));
+  gap: 0;
+  overflow: visible;
+}
+
+.phone-edition .tabs button {
+  min-height: 48px;
+  padding: 3px 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0;
+  line-height: 0;
+}
+
+.phone-edition .tabs button::after {
+  content: attr(data-short);
+  position: static;
+  height: auto;
+  background: none;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.phone-edition .tabs .ti { font-size: 20px; }
+.phone-edition #unread:not(:empty), .phone-edition #qty:not(:empty) {
+  position: absolute;
+  top: -1px;
+  right: 2px;
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.phone-edition .scene { max-height: none; }
+.phone-edition .panorama { top: 0; bottom: 0; transform: none; }
+.phone-edition .interior { background-image: url('grandma.webp'); }
+.phone-edition .room .interior, .phone-edition .studio .interior { background-image: url('lofts.webp'); }
+.phone-edition .hot { min-height: min(44px, 30%); }
+.phone-edition .frost, .phone-edition dialog::backdrop { backdrop-filter: none; }
+.phone-edition .frost { background: #191526f0; }
+
+.phone-edition #search-form input, .phone-edition #chat-form input,
+.phone-edition input, .phone-edition select {
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.phone-edition .conversation { min-width: 0; }
+.phone-edition .messages { overscroll-behavior-y: contain; }
+.phone-edition .search input { padding-right: 47px; }
+.phone-edition .search button { min-width: 44px; }
+.phone-edition dialog { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
+.phone-edition dialog .close { width: 44px; height: 44px; }
+.phone-edition .toasts {
+  top: auto;
+  bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom, 0px) + 8px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+}
+.phone-edition footer { flex-wrap: wrap; column-gap: 12px; }
+.phone-edition footer button { display: none; }
+.phone-edition footer a { display: inline-flex; align-items: center; font-size: 13px; }
+
+@media (max-width: 380px) {
+  .phone-edition #next { font-size: 0; }
+  .phone-edition #stats { gap: 4px; }
+  .phone-edition #stats span + span { padding-left: 4px; }
+  .phone-edition #stats .ti-box { display: none; }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .phone-edition { --bottom-bar: 49px; }
+  .phone-edition .tabs { padding-block-start: 2px; padding-block-end: calc(2px + env(safe-area-inset-bottom, 0px)); }
+  .phone-edition .tabs button { min-height: 44px; gap: 3px; }
+  .phone-edition .scene { max-height: 60vh; }
+  .phone-edition .panorama { top: 50%; bottom: auto; transform: translateY(-50%); aspect-ratio: 3; }
+}
+
+@media (pointer: coarse) {
+  .phone-edition.keyboard-open .tabs {
+    visibility: hidden;
+  }
+  .phone-edition.keyboard-open .toasts {
+    top: calc(env(safe-area-inset-top, 0px) + 6px);
+    bottom: auto;
+  }
+  .phone-edition .tile:has(.tile-open:hover), .phone-edition .tile-open:hover .sprite { transform: none; }
+}

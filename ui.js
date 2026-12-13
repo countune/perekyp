@@ -148,7 +148,7 @@ function marketView() {
   return `<div class="heading"><h2>Рынок техники</h2>${button(icon('refresh') + 'Ещё объявления', 'more', '', 'accent')}</div>
     <p class="trend">${icon('trending-up')}${trend().text}</p>
     <form id="search-form">
-      <div class="search"><input aria-label="Поиск техники" type="search" name="search" placeholder="Модель или категория" value="${esc(search)}">
+      <div class="search"><input aria-label="Поиск техники" type="search" name="search" placeholder="${phoneEdition ? 'Поиск' : 'Модель или категория'}" value="${esc(search)}">
       <button aria-label="Найти">${icon('search')}</button></div>
       <select id="category" aria-label="Категория"><option value="">Все категории</option>${options(Market.categories.map(c => [c,c]), category)}</select>
       <select id="rarity" aria-label="Редкость"><option value="">Все редкости</option>${options(Market.rarities.map(r => [r.id, r.label]), rarityFilter)}</select>
