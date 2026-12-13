@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node scripts/build-mobile.mjs",
+  "outputDirectory": "dist-mobile",
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/", "destination": "/mobile/", "permanent": false }
+  ],
+  "headers": [
+    {
+      "source": "/mobile/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    }
+  ]
+}
